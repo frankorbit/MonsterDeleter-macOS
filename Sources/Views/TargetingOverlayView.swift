@@ -1,11 +1,11 @@
+import AppKit
 import SwiftUI
 
 struct TargetingOverlayView: View {
   @Bindable var store: MonsterDeleterStore
-  @State private var destructionRequested = false
 
   private let frameProvider: SpriteSheetFrameProviding
-  private let destructionAssets: [SpriteSheetAsset] = [.kick, .explosion, .leo, .fly]
+  private let targetIcon: NSImage
 
   init(
     store: MonsterDeleterStore,
@@ -13,6 +13,7 @@ struct TargetingOverlayView: View {
   ) {
     self.store = store
     self.frameProvider = frameProvider
+    self.targetIcon = NSWorkspace.shared.icon(forFile: store.target.url.path)
   }
 
   var body: some View {
@@ -26,8 +27,9 @@ struct TargetingOverlayView: View {
             .transition(.opacity)
         }
 
+        poopDropLayer
         monsterLayer
-        explosionLayer
+        swallowedFileLayer
 
         if store.showsConfirmation {
           confirmationLayer
@@ -41,14 +43,7 @@ struct TargetingOverlayView: View {
     }
     .background(Color.clear)
     .task {
-      await frameProvider.prepare(destructionAssets)
-    }
-    .task(id: destructionRequested) {
-      guard destructionRequested else { return }
-
-      await frameProvider.prepare(destructionAssets)
-      guard !Task.isCancelled, store.showsConfirmation else { return }
-      store.confirmDestruction()
+      await frameProvider.prepare([.lookAround, .idle, .eat, .squat, .laugh, .run])
     }
   }
 
@@ -66,7 +61,7 @@ struct TargetingOverlayView: View {
       Color.black.opacity(0.22)
 
       VStack(spacing: 12) {
-        Text("请选择你要摧毁的文件")
+        Text("告诉奶蛙文件在哪里")
           .font(.system(size: 34, weight: .black, design: .rounded))
         Text(store.target.displayName)
           .font(.title3.weight(.semibold))
@@ -95,16 +90,7 @@ struct TargetingOverlayView: View {
       SpriteSheetView(
         animation: animation,
         displayHeight: store.monsterSize.height,
-        frameProvider: frameProvider,
-        onFramePresented: { animationIndex in
-          store.monsterAnimationDidPresentFrame(
-            animation,
-            animationIndex: animationIndex
-          )
-        },
-        onCompletion: {
-          store.monsterAnimationDidFinish(animation)
-        }
+        frameProvider: frameProvider
       )
         .frame(width: store.monsterSize.width, height: store.monsterSize.height)
         .position(
@@ -125,40 +111,74 @@ struct TargetingOverlayView: View {
   }
 
   @ViewBuilder
-  private var explosionLayer: some View {
-    if let animation = store.explosionAnimation {
-      SpriteSheetView(
-        animation: animation,
-        displayHeight: store.explosionSize.height,
-        frameProvider: frameProvider,
-        onFramePresented: { animationIndex in
-          store.explosionAnimationDidPresentFrame(
-            animation,
-            animationIndex: animationIndex
+  private var swallowedFileLayer: some View {
+    if store.phase == .eating, let animation = store.monsterAnimation {
+      TimelineView(.animation) { timeline in
+        let elapsed = timeline.date.timeIntervalSince(animation.startedAt)
+        let travelDuration = MonsterDeleterStore.swallowDelay - MonsterDeleterStore.mouthOpensAfter
+        let progress = min(1, max(0, (elapsed - MonsterDeleterStore.mouthOpensAfter) / travelDuration))
+        let travel = progress * progress
+        let origin = store.swallowedFileOrigin
+        let mouth = store.mouthPoint
+
+        Image(nsImage: targetIcon)
+          .resizable()
+          .scaledToFit()
+          .frame(width: 54, height: 54)
+          .scaleEffect(1 - travel * 0.94)
+          .opacity(min(1, (1 - progress) * 8))
+          .position(
+            x: origin.x + (mouth.x - origin.x) * travel,
+            y: origin.y + (mouth.y - origin.y) * travel
           )
-        },
-        onCompletion: {
-          store.explosionAnimationDidFinish(animation)
+      }
+      .allowsHitTesting(false)
+      .accessibilityHidden(true)
+    }
+  }
+
+  @ViewBuilder
+  private var poopDropLayer: some View {
+    if store.phase == .squatting, let animation = store.monsterAnimation {
+      TimelineView(.animation) { timeline in
+        let elapsed = timeline.date.timeIntervalSince(animation.startedAt)
+        let dropTime = elapsed - MonsterDeleterStore.poopDropDelay
+
+        if dropTime >= 0 {
+          let progress = min(dropTime / MonsterDeleterStore.poopFallDuration, 1)
+          let fall = progress * progress
+          let size = store.monsterSize
+          let x = store.monsterPosition.x + size.width * (0.87 + 0.10 * progress)
+          let y = store.monsterPosition.y + size.height * (0.77 + 0.16 * fall)
+
+          Text("💩")
+            .font(.system(size: 25))
+            .scaleEffect(0.65 + 0.35 * progress)
+            .opacity(min(1, max(0, (animation.duration - elapsed) / 0.15)))
+            .position(x: x, y: y)
         }
-      )
-        .frame(width: store.explosionSize.width, height: store.explosionSize.height)
-        .position(
-          x: store.targetPoint.x,
-          y: store.targetPoint.y - 40
-        )
-        .allowsHitTesting(false)
+      }
+      .allowsHitTesting(false)
+      .accessibilityHidden(true)
     }
   }
 
   private var confirmationLayer: some View {
     VStack(spacing: 14) {
-      Text("喂，是这个吗？")
-        .font(.system(size: 21, weight: .bold, design: .rounded))
-        .foregroundStyle(.black)
-        .padding(.horizontal, 24)
-        .padding(.vertical, 14)
-        .background(.white.opacity(0.95), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .shadow(color: .black.opacity(0.25), radius: 14, y: 6)
+      VStack(spacing: 4) {
+        Text("奶蛙要吃掉这个目标吗？")
+          .font(.system(size: 20, weight: .bold, design: .rounded))
+        Text(store.target.displayName)
+          .font(.system(size: 15, weight: .semibold))
+          .lineLimit(1)
+          .truncationMode(.middle)
+      }
+      .foregroundStyle(.black)
+      .frame(maxWidth: 280)
+      .padding(.horizontal, 16)
+      .padding(.vertical, 12)
+      .background(.white.opacity(0.95), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+      .shadow(color: .black.opacity(0.25), radius: 14, y: 6)
 
       HStack(spacing: 12) {
         Button("算了") {
@@ -166,27 +186,20 @@ struct TargetingOverlayView: View {
         }
         .keyboardShortcut(.cancelAction)
 
-        Button {
-          destructionRequested = true
-        } label: {
-          HStack(spacing: 8) {
-            if destructionRequested {
-              ProgressView()
-                .controlSize(.small)
-            }
-            Text("是的，踢爆它")
-          }
+        Button("吃掉它") {
+          store.confirmDestruction()
         }
         .buttonStyle(.borderedProminent)
-        .tint(.red)
+        .tint(.blue)
         .keyboardShortcut(.defaultAction)
-        .disabled(destructionRequested)
       }
       .controlSize(.large)
     }
+    .frame(height: MonsterDeleterStore.confirmationHeight, alignment: .top)
     .position(
       x: confirmationX,
-      y: max(110, store.monsterPosition.y - 15)
+      y: store.monsterPosition.y + store.monsterSize.height
+        + MonsterDeleterStore.confirmationGap + MonsterDeleterStore.confirmationHeight / 2
     )
   }
 
@@ -195,7 +208,7 @@ struct TargetingOverlayView: View {
       Image(systemName: "exclamationmark.triangle.fill")
         .font(.system(size: 34))
         .foregroundStyle(.yellow)
-      Text("怪兽没能移动这个目标")
+      Text("奶蛙没能把目标移入废纸篓")
         .font(.title2.bold())
       Text(store.errorMessage ?? "发生未知错误。")
         .foregroundStyle(.secondary)
@@ -215,7 +228,8 @@ struct TargetingOverlayView: View {
 
   private var confirmationX: CGFloat {
     let desired = store.monsterPosition.x + store.monsterSize.width / 2
-    return min(max(170, desired), max(170, store.canvasSize.width - 170))
+    let inset = min(170, store.canvasSize.width / 2)
+    return min(max(inset, desired), store.canvasSize.width - inset)
   }
 
   private var backgroundImage: NSImage? {

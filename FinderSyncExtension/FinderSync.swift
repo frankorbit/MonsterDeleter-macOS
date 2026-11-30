@@ -16,9 +16,9 @@ final class FinderSync: FIFinderSync {
       return nil
     }
 
-    let menu = NSMenu(title: "大将怪兽摧毁")
+    let menu = NSMenu(title: "奶蛙吃文件")
     let item = NSMenuItem(
-      title: "召唤大将怪兽摧毁",
+      title: "让奶蛙吃掉它",
       action: #selector(summonMonster(_:)),
       keyEquivalent: ""
     )

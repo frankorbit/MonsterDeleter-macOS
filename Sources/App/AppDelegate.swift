@@ -154,7 +154,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     let appMenu = NSMenu()
     appMenu.addItem(
-      withTitle: "退出大将怪兽摧毁",
+      withTitle: "退出奶蛙吃文件",
       action: #selector(NSApplication.terminate(_:)),
       keyEquivalent: "q"
     )
@@ -166,15 +166,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     guard let button = item.button else { return }
 
-    button.title = "🦖"
-    button.toolTip = "打开大将怪兽摧毁"
+    if let iconURL = Bundle.main.url(forResource: "NaiwaStatus", withExtension: "png"),
+       let icon = NSImage(contentsOf: iconURL) {
+      icon.size = NSSize(width: 18, height: 18)
+      icon.isTemplate = false
+      button.image = icon
+      button.imageScaling = .scaleProportionallyDown
+    } else {
+      button.title = "🐸"
+    }
+    button.toolTip = "打开奶蛙吃文件"
     button.target = self
     button.action = #selector(handleStatusItemClick(_:))
     button.sendAction(on: [.leftMouseUp, .rightMouseUp])
 
     let menu = NSMenu()
     let openItem = NSMenuItem(
-      title: "打开大将怪兽摧毁",
+      title: "打开奶蛙吃文件",
       action: #selector(showLandingWindowFromMenu),
       keyEquivalent: ""
     )
@@ -183,7 +191,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     menu.addItem(.separator())
 
     let quitItem = NSMenuItem(
-      title: "退出大将怪兽摧毁",
+      title: "退出奶蛙吃文件",
       action: #selector(NSApplication.terminate(_:)),
       keyEquivalent: "q"
     )

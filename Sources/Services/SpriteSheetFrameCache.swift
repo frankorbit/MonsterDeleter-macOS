@@ -69,7 +69,8 @@ final class SpriteSheetFrameCache: SpriteSheetFrameProviding {
       forResource: asset.resourceName,
       withExtension: "png",
       subdirectory: "Images"
-    ) ?? bundle.url(forResource: asset.resourceName, withExtension: "png")
+    ) ?? bundle.url(forResource: asset.resourceName, withExtension: "png", subdirectory: "Naiwa")
+      ?? bundle.url(forResource: asset.resourceName, withExtension: "png")
   }
 }
 

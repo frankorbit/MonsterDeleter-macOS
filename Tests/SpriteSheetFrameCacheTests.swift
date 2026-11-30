@@ -9,10 +9,10 @@ struct SpriteSheetFrameCacheTests {
 
     let frames = cache.frames(for: .walk)
 
-    #expect(frames.count == 15)
+    #expect(frames.count == 8)
     let firstFrame = try #require(frames.first)
-    #expect(firstFrame.width == 225)
-    #expect(firstFrame.height == 400)
+    #expect(firstFrame.width == 160)
+    #expect(firstFrame.height == 208)
   }
 
   @Test

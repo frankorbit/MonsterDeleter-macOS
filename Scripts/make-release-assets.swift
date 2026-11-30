@@ -14,7 +14,7 @@ enum AssetError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .invalidArguments:
-            return "Usage: make-release-assets.swift <source.png> <background.png> <iconset-dir>"
+            return "Usage: make-release-assets.swift <source.png> <background.png> [iconset-dir]"
         case let .unreadableImage(path):
             return "Unable to read image: \(path)"
         case .renderFailed:
@@ -76,13 +76,12 @@ func writePNG(_ image: CGImage, to url: URL) throws {
 }
 
 let arguments = Array(CommandLine.arguments.dropFirst())
-guard arguments.count == 3 else {
+guard (2...3).contains(arguments.count) else {
     throw AssetError.invalidArguments
 }
 
 let sourceURL = URL(fileURLWithPath: arguments[0])
 let backgroundURL = URL(fileURLWithPath: arguments[1])
-let iconsetURL = URL(fileURLWithPath: arguments[2])
 let fileManager = FileManager.default
 
 guard let imageSource = CGImageSourceCreateWithURL(sourceURL as CFURL, nil),
@@ -94,28 +93,32 @@ try fileManager.createDirectory(
     at: backgroundURL.deletingLastPathComponent(),
     withIntermediateDirectories: true
 )
-try? fileManager.removeItem(at: iconsetURL)
-try fileManager.createDirectory(at: iconsetURL, withIntermediateDirectories: true)
 
 // Finder uses the image at its native pixels, so match it to the DMG window exactly.
 try writePNG(try renderAspectFill(source, width: 900, height: 780, alpha: 0.5), to: backgroundURL)
 
-let iconSizes: [(String, Int)] = [
-    ("icon_16x16.png", 16),
-    ("icon_16x16@2x.png", 32),
-    ("icon_32x32.png", 32),
-    ("icon_32x32@2x.png", 64),
-    ("icon_128x128.png", 128),
-    ("icon_128x128@2x.png", 256),
-    ("icon_256x256.png", 256),
-    ("icon_256x256@2x.png", 512),
-    ("icon_512x512.png", 512),
-    ("icon_512x512@2x.png", 1024)
-]
+if arguments.count == 3 {
+    let iconsetURL = URL(fileURLWithPath: arguments[2])
+    try? fileManager.removeItem(at: iconsetURL)
+    try fileManager.createDirectory(at: iconsetURL, withIntermediateDirectories: true)
 
-for (name, size) in iconSizes {
-    try writePNG(
-        try renderAspectFill(source, width: size, height: size, alpha: 1),
-        to: iconsetURL.appendingPathComponent(name)
-    )
+    let iconSizes: [(String, Int)] = [
+        ("icon_16x16.png", 16),
+        ("icon_16x16@2x.png", 32),
+        ("icon_32x32.png", 32),
+        ("icon_32x32@2x.png", 64),
+        ("icon_128x128.png", 128),
+        ("icon_128x128@2x.png", 256),
+        ("icon_256x256.png", 256),
+        ("icon_256x256@2x.png", 512),
+        ("icon_512x512.png", 512),
+        ("icon_512x512@2x.png", 1024)
+    ]
+
+    for (name, size) in iconSizes {
+        try writePNG(
+            try renderAspectFill(source, width: size, height: size, alpha: 1),
+            to: iconsetURL.appendingPathComponent(name)
+        )
+    }
 }

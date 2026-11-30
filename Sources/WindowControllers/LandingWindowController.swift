@@ -10,7 +10,7 @@ final class LandingWindowController: NSWindowController {
       backing: .buffered,
       defer: false
     )
-    window.title = "大将怪兽摧毁"
+    window.title = "奶蛙吃文件"
     window.center()
     window.isReleasedWhenClosed = false
     window.contentViewController = NSHostingController(rootView: LandingView(store: store))

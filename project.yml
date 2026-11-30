@@ -26,17 +26,17 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.wuyi.MonsterDeleter
-        PRODUCT_NAME: MonsterDeleter
+        PRODUCT_NAME: NaiwaDeleter
         GENERATE_INFOPLIST_FILE: NO
         CODE_SIGN_STYLE: Automatic
         ENABLE_APP_SANDBOX: NO
     info:
       path: Generated/MonsterDeleter-Info.plist
       properties:
-        CFBundleDisplayName: 大将怪兽摧毁
+        CFBundleDisplayName: 奶蛙吃文件
         CFBundleIconFile: MonsterDeleter
-        CFBundleName: MonsterDeleter
-        CFBundleShortVersionString: "0.1.0"
+        CFBundleName: NaiwaDeleter
+        CFBundleShortVersionString: "1.0.0"
         CFBundleVersion: "1"
         LSApplicationCategoryType: public.app-category.utilities
         LSUIElement: true
@@ -44,16 +44,16 @@ targets:
         NSHighResolutionCapable: true
         NSServices:
           - NSMenuItem:
-              default: 召唤大将怪兽摧毁
+              default: 让奶蛙吃掉它
             NSMessage: summonMonster
-            NSPortName: MonsterDeleter
+            NSPortName: NaiwaDeleter
             NSRequiredContext:
               NSApplicationIdentifier: com.apple.finder
             NSSendFileTypes:
               - public.item
             NSSendTypes:
               - public.file-url
-            NSServiceDescription: 让大将怪兽把 Finder 中选中的文件或文件夹移入废纸篓
+            NSServiceDescription: 让奶蛙把 Finder 中选中的文件或文件夹移入废纸篓
         CFBundleURLTypes:
           - CFBundleURLName: com.wuyi.MonsterDeleter.command
             CFBundleURLSchemes:
@@ -75,8 +75,8 @@ targets:
     info:
       path: Generated/MonsterDeleterFinderSync-Info.plist
       properties:
-        CFBundleDisplayName: 大将怪兽 Finder 扩展
-        CFBundleShortVersionString: "0.1.0"
+        CFBundleDisplayName: 奶蛙 Finder 扩展
+        CFBundleShortVersionString: "1.0.0"
         CFBundleVersion: "1"
         NSExtension:
           NSExtensionPointIdentifier: com.apple.FinderSync

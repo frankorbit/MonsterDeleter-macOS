@@ -25,15 +25,18 @@ struct LandingView: View {
 
   private var hero: some View {
     VStack(spacing: 10) {
-      Text("🦖")
-        .font(.system(size: 64))
+      SpriteSheetView(
+        animation: SpriteAnimation(asset: .idle, loops: false),
+        displayHeight: 84,
+        frameProvider: SpriteSheetFrameCache()
+      )
         .accessibilityHidden(true)
-      Text("大将怪兽摧毁")
+      Text("奶蛙吃文件")
         .font(.system(size: 30, weight: .black, design: .rounded))
-      Text("选中一个目标，然后告诉怪兽该往哪里踢。")
+      Text("让奶蛙把选中的目标吃进废纸篓。")
         .font(.body)
         .foregroundStyle(.secondary)
-      Label("Finder 右键 → 快速操作/服务 → 召唤大将怪兽摧毁", systemImage: "checkmark.circle.fill")
+      Label("Finder 右键 → 快速操作/服务 → 让奶蛙吃掉它", systemImage: "checkmark.circle.fill")
         .font(.callout.weight(.medium))
         .foregroundStyle(.green)
     }

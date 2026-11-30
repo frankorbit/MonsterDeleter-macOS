@@ -10,7 +10,6 @@ final class MonsterDeleterStore {
   private(set) var targetPoint = CGPoint.zero
   private(set) var monsterPosition = CGPoint.zero
   private(set) var monsterAnimation: SpriteAnimation?
-  private(set) var explosionAnimation: SpriteAnimation?
   private(set) var errorMessage: String?
   private(set) var canvasSize = CGSize.zero
 
@@ -20,29 +19,34 @@ final class MonsterDeleterStore {
   private let audioService: AudioServiceProtocol
   private let onFinished: @MainActor () -> Void
   private let walkingDuration: TimeInterval
-  private let flightDuration: TimeInterval
+  private let runningDuration: TimeInterval
   private var sequenceTask: Task<Void, Never>?
-  private var trashTask: Task<Void, Never>?
-  private var kickAnimationFinished = false
-  private var trashFinished = false
+  private var isCommittingTrash = false
+  private var hasFinished = false
 
-  private let monsterHeight: CGFloat = 250
-  private let explosionHeight: CGFloat = 170
-  private let kickImpactFrameIndex = 5
+  static let mouthOpensAfter: TimeInterval = 0.25
+  static let swallowDelay: TimeInterval = 0.50
+  static let poopDropDelay: TimeInterval = 0.75
+  static let poopFallDuration: TimeInterval = 0.32
+  static let confirmationHeight: CGFloat = 124
+  static let confirmationGap: CGFloat = 10
+  static let confirmationBottomInset: CGFloat = 16
+  private let monsterHeight: CGFloat = 215
+  private let mouthAnchor = CGPoint(x: 65.0 / 160, y: 35.0 / 208)
 
   init(
     target: DestructionTarget,
     trashService: FileTrashServiceProtocol = FileTrashService(),
     audioService: AudioServiceProtocol = AudioService(),
-    walkingDuration: TimeInterval = 4.5,
-    flightDuration: TimeInterval = 3.5,
+    walkingDuration: TimeInterval = 2.4,
+    runningDuration: TimeInterval = 1.4,
     onFinished: @escaping @MainActor () -> Void
   ) {
     self.target = target
     self.trashService = trashService
     self.audioService = audioService
     self.walkingDuration = walkingDuration
-    self.flightDuration = flightDuration
+    self.runningDuration = runningDuration
     self.onFinished = onFinished
   }
 
@@ -50,16 +54,19 @@ final class MonsterDeleterStore {
     SpriteSheetAsset.walk.displaySize(height: monsterHeight)
   }
 
-  var explosionSize: CGSize {
-    SpriteSheetAsset.explosion.displaySize(height: explosionHeight)
-  }
-
   var showsConfirmation: Bool {
     phase == .awaitingConfirmation
   }
 
-  var showsExplosion: Bool {
-    explosionAnimation != nil
+  var mouthPoint: CGPoint {
+    CGPoint(
+      x: monsterPosition.x + monsterSize.width * mouthAnchor.x,
+      y: monsterPosition.y + monsterSize.height * mouthAnchor.y
+    )
+  }
+
+  var swallowedFileOrigin: CGPoint {
+    CGPoint(x: max(targetPoint.x, mouthPoint.x + 32), y: targetPoint.y)
   }
 
   func lockTarget(at point: CGPoint, canvasSize: CGSize) {
@@ -70,8 +77,9 @@ final class MonsterDeleterStore {
     phase = .walking
     monsterAnimation = SpriteAnimation(asset: .walk, loops: true)
 
-    let maximumY = max(0, canvasSize.height - monsterSize.height)
-    let y = min(max(0, point.y - monsterSize.height / 2 + 50), maximumY)
+    let confirmationSpace = Self.confirmationGap + Self.confirmationHeight + Self.confirmationBottomInset
+    let maximumY = max(0, canvasSize.height - monsterSize.height - confirmationSpace)
+    let y = min(max(0, point.y - monsterSize.height * mouthAnchor.y), maximumY)
     monsterPosition = CGPoint(x: -monsterSize.width, y: y)
     audioService.playBackgroundMusic()
   }
@@ -83,136 +91,81 @@ final class MonsterDeleterStore {
     sequenceTask = Task { [weak self] in
       guard let self else { return }
       guard await walkMonster(to: destinationX) else { return }
-      startPointing()
-    }
-  }
-
-  func confirmDestruction() {
-    guard phase == .awaitingConfirmation else { return }
-
-    sequenceTask?.cancel()
-    sequenceTask = nil
-    kickAnimationFinished = false
-    trashFinished = false
-    phase = .kicking
-    monsterAnimation = SpriteAnimation(asset: .kick, loops: false)
-  }
-
-  func monsterAnimationDidPresentFrame(
-    _ animation: SpriteAnimation,
-    animationIndex: Int
-  ) {
-    guard phase == .kicking,
-          monsterAnimation == animation,
-          animationIndex == kickImpactFrameIndex,
-          explosionAnimation == nil
-    else { return }
-
-    startExplosion()
-  }
-
-  func monsterAnimationDidFinish(_ animation: SpriteAnimation) {
-    guard monsterAnimation == animation else { return }
-
-    switch phase {
-    case .kicking:
-      kickAnimationFinished = true
-      startCelebratingIfReady()
-    case .celebrating:
-      startFlying()
-    default:
-      break
-    }
-  }
-
-  func explosionAnimationDidPresentFrame(
-    _ animation: SpriteAnimation,
-    animationIndex: Int
-  ) {
-    guard explosionAnimation == animation,
-          animationIndex == 0,
-          trashTask == nil
-    else { return }
-
-    trashTask = Task { [weak self] in
-      await self?.trashTarget()
-    }
-  }
-
-  func explosionAnimationDidFinish(_ animation: SpriteAnimation) {
-    guard explosionAnimation == animation else { return }
-    explosionAnimation = nil
-  }
-
-  func cancel() {
-    sequenceTask?.cancel()
-    trashTask?.cancel()
-    audioService.stopAll()
-    onFinished()
-  }
-
-  private func startPointing() {
-    phase = .pointing
-    monsterAnimation = SpriteAnimation(
-      asset: .point,
-      frameIndices: [11, 12, 13, 14],
-      loops: false
-    )
-    audioService.playVoice()
-
-    sequenceTask = Task { [weak self] in
-      guard let self, await pause(for: .milliseconds(500)) else { return }
+      monsterAnimation = SpriteAnimation(asset: .lookAround, loops: false)
       phase = .awaitingConfirmation
     }
   }
 
-  private func startExplosion() {
-    audioService.playExplosion()
-    explosionAnimation = SpriteAnimation(asset: .explosion, loops: false)
-  }
+  func confirmDestruction() {
+    guard phase == .awaitingConfirmation, !hasFinished else { return }
 
-  private func trashTarget() async {
-    do {
-      try await trashService.trash(target.url)
-      guard !Task.isCancelled else { return }
-      trashFinished = true
-      startCelebratingIfReady()
-    } catch is CancellationError {
-      return
-    } catch {
-      sequenceTask?.cancel()
-      explosionAnimation = nil
-      audioService.stopAll()
-      errorMessage = error.localizedDescription
-      phase = .failed
-    }
-  }
-
-  private func startCelebratingIfReady() {
-    guard phase == .kicking, kickAnimationFinished, trashFinished else { return }
-
-    phase = .celebrating
-    monsterAnimation = SpriteAnimation.leoMount()
-  }
-
-  private func startFlying() {
-    guard phase == .celebrating else { return }
-
-    phase = .flying
-    monsterAnimation = SpriteAnimation(asset: .fly, loops: true)
+    let eating = SpriteAnimation(
+      asset: .eat,
+      frameIndices: [0, 1, 2, 2, 0, 0],
+      framesPerSecond: 8,
+      loops: false
+    )
+    monsterAnimation = eating
+    phase = .eating
     sequenceTask = Task { [weak self] in
-      guard let self, await pause(for: .milliseconds(250)) else { return }
+      guard let self, await pause(for: .seconds(Self.swallowDelay)) else { return }
 
-      let flightDestination = CGPoint(
-        x: canvasSize.width + 200,
-        y: monsterPosition.y
-      )
-      guard await moveMonster(to: flightDestination, duration: flightDuration) else { return }
-      finish()
+      isCommittingTrash = true
+      do {
+        try await trashService.trash(target.url)
+      } catch {
+        isCommittingTrash = false
+        audioService.stopAll()
+        errorMessage = error.localizedDescription
+        monsterAnimation = SpriteAnimation(asset: .idle, frameIndices: [0], loops: false)
+        phase = .failed
+        return
+      }
+      isCommittingTrash = false
+
+      let timeLeft = max(0, eating.duration - Date.now.timeIntervalSince(eating.startedAt))
+      guard await pause(for: .seconds(timeLeft)) else { return }
+      await playExitSequence()
     }
+  }
+
+  func cancel() {
+    guard !isCommittingTrash, !hasFinished else { return }
+    sequenceTask?.cancel()
+    finish()
+  }
+
+  private func playExitSequence() async {
+    let squat = SpriteAnimation(
+      asset: .squat,
+      frameIndices: [0, 1, 2, 3, 4, 5, 5, 5, 5, 5, 6, 7],
+      framesPerSecond: 8,
+      loops: false
+    )
+    monsterAnimation = squat
+    phase = .squatting
+    guard await pause(for: .seconds(squat.duration)) else { return }
+
+    // The source GIF displays each of its 25 frames for 90 ms.
+    let laugh = SpriteAnimation(asset: .laugh, framesPerSecond: 1 / 0.09, loops: false)
+    monsterAnimation = laugh
+    phase = .laughing
+    guard await pause(for: .seconds(laugh.duration)) else { return }
+    await runAway()
+  }
+
+  private func runAway() async {
+    phase = .runningAway
+    monsterAnimation = SpriteAnimation(asset: .run, framesPerSecond: 10, loops: true)
+    let destination = CGPoint(x: -monsterSize.width, y: monsterPosition.y)
+    let duration = min(runningDuration, Double(abs(monsterPosition.x - destination.x)) / 650)
+    guard await moveMonster(to: destination, duration: duration) else { return }
+    finish()
   }
 
   private func finish() {
+    guard !hasFinished else { return }
+    hasFinished = true
     audioService.stopAll()
     onFinished()
   }
