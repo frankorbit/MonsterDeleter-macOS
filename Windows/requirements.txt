@@ -1,0 +1,5 @@
+PyQt6>=6.7,<7
+Send2Trash>=1.8.3,<3
+pywin32>=308; sys_platform == 'win32'
+comtypes>=1.4,<2; sys_platform == 'win32'
+pyinstaller>=6.0,<7

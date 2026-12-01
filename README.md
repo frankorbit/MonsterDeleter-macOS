@@ -18,6 +18,19 @@
 - 多屏幕与 Finder 定位：从右键菜单启动时，会在目标所在屏幕和位置播放动画。
 - 按 `Esc` 可以退出。移入废纸篓期间会等文件操作返回。
 
+## Windows 版本
+
+Windows 10/11 客户端位于 `Windows/`，使用 Python + PyQt6 和现有奶蛙动画素材。
+支持文件/文件夹选择、拖放、托盘、资源管理器右键入口和确认后移入回收站。
+
+```powershell
+.\Windows\run.ps1
+# 构建独立 exe
+.\Windows\build.ps1
+```
+
+详细用法和测试见 [Windows 使用说明](Windows/README.md)。以下构建说明适用于 macOS。
+
 ## 系统要求
 
 - macOS 14 或更高版本

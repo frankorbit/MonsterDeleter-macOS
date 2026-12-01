@@ -13,6 +13,16 @@ The upstream README describes the project as intended for entertainment and lear
 
 The Swift implementation in this repository is a clean macOS port and is separate from the upstream Python implementation.
 
+## Windows implementation
+
+The `Windows/` client follows the original project's Python/Qt technical approach
+but is independently implemented. It does not bundle the upstream Python code or
+monster media. It uses PyQt6 (GPL v3 or a commercial license), Send2Trash (BSD),
+and PyInstaller (GPL with a bundling exception). Their respective licenses govern
+those dependencies; the repository's MIT license does not relicense them.
+The Windows location resolver additionally uses comtypes (MIT) for the operating
+system UI Automation interfaces.
+
 ## Naiwa desktop sprites
 
 The walk, run, look-around, eating and squat sprites use the original PNG frames from the
@@ -21,6 +31,12 @@ credited to [lin-alg/NaiLoong](https://github.com/lin-alg/NaiLoong) (linalg).
 The collection records these frames as MIT licensed. The app packs the PNGs
 onto uniform cells and mirrors the look-around and eating frames horizontally. The upstream
 licence is included in `Resources/Naiwa/LICENSE-linalg.txt`.
+
+The look-around pose uses the exact source image
+[`奶蛙-桌宠-张望-02.png`](https://github.com/Nailong-Studio/NaiWa-Wallpaper/blob/main/pet/奶蛙-桌宠-张望-02.png)
+(Git blob `926a848808d1ca5dc96ea5c02bc7073873bef397`). Its original 99×198 pixels
+are centered, bottom aligned on a transparent 160×208 canvas without mirroring.
+Both platforms load the resulting `naiwa-look-around.png`.
 
 The [belly-laugh animation](https://github.com/Nailong-Studio/NaiWa-Wallpaper/blob/main/pet/奶蛙-桌宠-捧腹大笑.gif)
 is credited to [liaosongjie/Codex-Voice-Input](https://github.com/liaosongjie/Codex-Voice-Input).
@@ -32,3 +48,7 @@ The app and menu bar icons are crops of the
 [NaiWa-Wallpaper bite-hand image](https://github.com/Nailong-Studio/NaiWa-Wallpaper/blob/main/emotes/奶蛙-咬手沉思.jpg).
 The collection’s asset record lists Baidu Images (i2.hdslb.com) as the
 source and marks the collected file as MIT.
+
+Windows `Resources/Naiwa.ico` contains the existing PNG icon representations
+from `Resources/MonsterDeleter.icns`, repackaged without image changes.
+The Windows tray uses the same `Resources/NaiwaStatus.png` as the macOS menu bar.

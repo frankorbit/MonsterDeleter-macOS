@@ -7,3 +7,9 @@
 /Resources/Images/
 /Output/
 *.xcuserstate
+__pycache__/
+/Windows/.venv/
+/Windows/build/
+/Windows/dist/
+/Windows/dist-*/
+*.spec
